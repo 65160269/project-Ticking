@@ -18,6 +18,109 @@
       padding: 20px;
     }
 
+    /* Hamburger Menu */
+    .hamburger {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      width: 50px;
+      height: 50px;
+      background: white;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+      z-index: 1000;
+      transition: all 0.3s ease;
+    }
+
+    .hamburger:hover {
+      transform: scale(1.1);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    }
+
+    .hamburger span {
+      width: 25px;
+      height: 3px;
+      background: #667eea;
+      border-radius: 3px;
+      transition: all 0.3s ease;
+    }
+
+    .hamburger.active span:nth-child(1) {
+      transform: rotate(45deg) translate(8px, 8px);
+    }
+
+    .hamburger.active span:nth-child(2) {
+      opacity: 0;
+    }
+
+    .hamburger.active span:nth-child(3) {
+      transform: rotate(-45deg) translate(8px, -8px);
+    }
+
+    .side-menu {
+      position: fixed;
+      top: 0;
+      left: -300px;
+      width: 300px;
+      height: 100vh;
+      background: white;
+      box-shadow: 5px 0 25px rgba(0,0,0,0.3);
+      z-index: 999;
+      transition: all 0.3s ease;
+      padding: 80px 0 20px 0;
+    }
+
+    .side-menu.active {
+      left: 0;
+    }
+
+    .menu-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100vh;
+      background: rgba(0,0,0,0.5);
+      z-index: 998;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .menu-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 18px 30px;
+      color: #333;
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      border-left: 4px solid transparent;
+    }
+
+    .menu-item:hover {
+      background: #f8f9ff;
+      border-left-color: #667eea;
+      color: #667eea;
+    }
+
+    .menu-item .icon {
+      font-size: 24px;
+    }
+
     .container {
       max-width: 1400px;
       margin: 0 auto;
@@ -278,109 +381,6 @@
         font-size: 16px;
       }
     }
-    /* Hamburger Menu */
-    .hamburger {
-      position: fixed;
-      top: 20px;
-      left: 20px;
-      width: 50px;
-      height: 50px;
-      background: white;
-      border-radius: 12px;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      gap: 6px;
-      box-shadow: 0 5px 20px rgba(0,0,0,0.2);
-      z-index: 1000;
-      transition: all 0.3s ease;
-    }
-
-    .hamburger:hover {
-      transform: scale(1.1);
-      box-shadow: 0 8px 25px rgba(0,0,0,0.3);
-    }
-
-    .hamburger span {
-      width: 25px;
-      height: 3px;
-      background: #667eea;
-      border-radius: 3px;
-      transition: all 0.3s ease;
-    }
-
-    .hamburger.active span:nth-child(1) {
-      transform: rotate(45deg) translate(8px, 8px);
-    }
-
-    .hamburger.active span:nth-child(2) {
-      opacity: 0;
-    }
-
-    .hamburger.active span:nth-child(3) {
-      transform: rotate(-45deg) translate(8px, -8px);
-    }
-
-/* Side Menu */
-    .side-menu {
-      position: fixed;
-      top: 0;
-      left: -300px;
-      width: 300px;
-      height: 100vh;
-      background: white;
-      box-shadow: 5px 0 25px rgba(0,0,0,0.3);
-      z-index: 999;
-      transition: all 0.3s ease;
-      padding: 80px 0 20px 0;
-    }
-
-    .side-menu.active {
-      left: 0;
-    }
-
-    .menu-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100vh;
-      background: rgba(0,0,0,0.5);
-      z-index: 998;
-      opacity: 0;
-      visibility: hidden;
-      transition: all 0.3s ease;
-    }
-
-    .menu-overlay.active {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    .menu-item {
-      display: flex;
-      align-items: center;
-      gap: 15px;
-      padding: 18px 30px;
-      color: #333;
-      text-decoration: none;
-      font-size: 16px;
-      font-weight: 600;
-      transition: all 0.3s ease;
-      border-left: 4px solid transparent;
-    }
-
-    .menu-item:hover {
-      background: #f8f9ff;
-      border-left-color: #667eea;
-      color: #667eea;
-    }
-
-    .menu-item .icon {
-      font-size: 24px;
-    }
   </style>
 </head>
 <body>
@@ -394,19 +394,20 @@
   <!-- Side Menu -->
   <div class="menu-overlay" onclick="toggleMenu()"></div>
   <nav class="side-menu">
-    <a href="/" class="menu-item">
-      <span class="icon">🅿️</span>
-      <span>สถานะช่องจอด</span>
-    </a>
     <a href="/dashboard" class="menu-item">
       <span class="icon">📊</span>
       <span>แดชบอร์ด</span>
+    </a>
+    <a href="/index" class="menu-item">
+      <span class="icon">🅿️</span>
+      <span>สถานะช่องจอด</span>
     </a>
     <a href="/logout" class="menu-item">
       <span class="icon">🚪</span>
       <span>ออกจากระบบ</span>
     </a>
   </nav>
+
   <div class="container">
     <header>
       <h1>
@@ -419,11 +420,11 @@
     <div class="legend">
       <div class="legend-item">
         <div class="legend-color free"></div>
-        <span>❌ ช่องที่ถูกเช่า</span>
+        <span>✅ ช่องว่าง</span>
       </div>
       <div class="legend-item">
         <div class="legend-color occupied"></div>
-        <span>✅ ว่างให้เช่า</span>
+        <span>❌ ช่องเต็ม</span>
       </div>
     </div>
 
@@ -434,14 +435,14 @@
         <div class="summary-label">ช่องจอดทั้งหมด</div>
       </div>
       <div class="summary-card">
-        <div class="summary-icon">❌</div>
+        <div class="summary-icon">✅</div>
         <div class="summary-value available" id="availableSlots">-</div>
-        <div class="summary-label">ช่องที่ถูกเช่า</div>
+        <div class="summary-label">ช่องว่าง</div>
       </div>
       <div class="summary-card">
-        <div class="summary-icon">✅</div>
+        <div class="summary-icon">❌</div>
         <div class="summary-value occupied" id="occupiedSlots">-</div>
-        <div class="summary-label">กำลังให้เช่า</div>
+        <div class="summary-label">ช่องเต็ม</div>
       </div>
       <div class="summary-card">
         <div class="summary-icon">📊</div>
@@ -586,23 +587,12 @@
         `;
       }
     }
+
     // โหลดข้อมูลครั้งแรก
     loadParking();
     
     // โหลดข้อมูลทุก 2 วินาที
     setInterval(loadParking, 2000);
-  </script>
-
-    <script>
-    function toggleMenu() {
-      const hamburger = document.querySelector('.hamburger');
-      const sideMenu = document.querySelector('.side-menu');
-      const overlay = document.querySelector('.menu-overlay');
-      
-      hamburger.classList.toggle('active');
-      sideMenu.classList.toggle('active');
-      overlay.classList.toggle('active');
-    }
   </script>
 </body>
 </html>

@@ -286,6 +286,7 @@
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: white;
     }
+
     /* Hamburger Menu */
     .hamburger {
       position: fixed;
@@ -331,7 +332,7 @@
       transform: rotate(-45deg) translate(8px, -8px);
     }
 
-/* Side Menu */
+    /* Side Menu */
     .side-menu {
       position: fixed;
       top: 0;
@@ -402,19 +403,20 @@
   <!-- Side Menu -->
   <div class="menu-overlay" onclick="toggleMenu()"></div>
   <nav class="side-menu">
-    <a href="/" class="menu-item">
-      <span class="icon">🅿️</span>
-      <span>สถานะช่องจอด</span>
-    </a>
     <a href="/dashboard" class="menu-item">
       <span class="icon">📊</span>
       <span>แดชบอร์ด</span>
+    </a>
+    <a href="/index" class="menu-item">
+      <span class="icon">🅿️</span>
+      <span>สถานะช่องจอด</span>
     </a>
     <a href="/logout" class="menu-item">
       <span class="icon">🚪</span>
       <span>ออกจากระบบ</span>
     </a>
   </nav>
+
   <div class="container">
     <header>
       <h1>
