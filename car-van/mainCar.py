@@ -36,7 +36,7 @@ def checkParkingSpace(imgPro):
         cropped_img = crop_polygon(imgPro, poly)
 
         # แสดงรูปที่ crop ออกจอ
-        # cv2.imshow(f"Slot {i+1}", cropped_img)
+        cv2.imshow(f"Slot {i+1}", cropped_img)
         count = cv2.countNonZero(cropped_img)
         # cvzone.putTextRect(img, str(count), (poly[0][0], poly[0][1] - 3), scale=2, thickness=2, offset=0, colorR=(0, 0, 255))
 
