@@ -3,6 +3,8 @@ import mysql.connector
 from mysql.connector import Error
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime
+import threading
+import time
 
 app = Flask(__name__, template_folder="templates")
 app.secret_key = "yoursecretkey"
@@ -17,12 +19,102 @@ DB_CONFIG = {
 def get_db_conn():
     return mysql.connector.connect(**DB_CONFIG)
 
+# ============== BACKGROUND TASK: AUTO UPDATE CAR STATUS ==============
+def auto_update_car_status():
+    """
+    ฟังก์ชันนี้จะรันใน background thread
+    ตรวจสอบสถานะรถอัตโนมัติทุก 2 วินาที
+    """
+    print("🔄 Background Task เริ่มทำงาน: ตรวจสอบสถานะรถอัตโนมัติ")
+    
+    while True:
+        try:
+            conn = get_db_conn()
+            cur = conn.cursor(dictionary=True)
+            
+            # ดึงรถที่มีคนจองหรือกำลังใช้งาน (ไม่รวม Available และ Completed)
+            cur.execute("""
+                SELECT c.car_id, c.license_plate, c.status, c.parking_slot_index,
+                       ps.occupied
+                FROM cars c
+                LEFT JOIN parking_status ps ON c.parking_slot_index = ps.slot_index
+                WHERE c.status IN ('Reserved', 'Occupied')
+            """)
+            cars = cur.fetchall()
+            
+            for car in cars:
+                car_id = car['car_id']
+                current_status = car['status']
+                parking_occupied = car['occupied']  # 1=มีรถในช่อง, 0=ไม่มีรถ
+                
+                # Logic 1: ถ้ารถสถานะ Reserved และช่องจอดว่าง (occupied=0)
+                # แปลว่า: รถถูกจองแล้ว และออกจากช่องจอดไปแล้ว
+                if current_status == 'Reserved' and parking_occupied == 0:
+                    print(f"✅ รถ {car['license_plate']} ออกจากช่องจอดแล้ว → เปลี่ยนเป็น Occupied")
+                    
+                    # อัพเดทสถานะรถเป็น Occupied
+                    cur.execute("UPDATE cars SET status = 'Occupied' WHERE car_id = %s", (car_id,))
+                    
+                    # อัพเดทการเช่าเป็น Ongoing
+                    cur.execute("""
+                        UPDATE rentals 
+                        SET status = 'Ongoing', actual_start = NOW()
+                        WHERE car_id = %s AND status = 'Reserved'
+                    """, (car_id,))
+                    
+                    conn.commit()
+                
+                # Logic 2: ถ้ารถสถานะ Occupied และช่องจอดมีรถ (occupied=1)
+                # แปลว่า: รถกลับมาจอดในช่องเดิมแล้ว
+                elif current_status == 'Occupied' and parking_occupied == 1:
+                    print(f"🔄 รถ {car['license_plate']} กลับมาจอดแล้ว → เปลี่ยนเป็น Returning")
+                    
+                    # อัพเดทสถานะรถเป็น Returning
+                    cur.execute("UPDATE cars SET status = 'Returning' WHERE car_id = %s", (car_id,))
+                    
+                    # อัพเดทการเช่าเป็น Returning
+                    cur.execute("""
+                        UPDATE rentals 
+                        SET status = 'Returning', end_time = NOW()
+                        WHERE car_id = %s AND status = 'Ongoing'
+                    """, (car_id,))
+                    
+                    conn.commit()
+            
+            cur.close()
+            conn.close()
+            
+        except Exception as e:
+            print(f"❌ Background Task Error: {e}")
+        
+        # รอ 2 วินาทีก่อนตรวจสอบรอบถัดไป
+        time.sleep(2)
+
+# เริ่ม Background Thread เมื่อ Flask เริ่มทำงาน
+background_thread = threading.Thread(target=auto_update_car_status, daemon=True)
+background_thread.start()
+
 # ---------------- API ----------------
 @app.route("/api/parking_status")
 def parking_status():
     conn = get_db_conn()
     cur = conn.cursor(dictionary=True)
     cur.execute("SELECT slot_index, occupied, count_value, updated_at FROM parking_status ORDER BY slot_index")
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return jsonify(rows)
+
+@app.route("/api/cars_data")
+def cars_data():
+    """API ใหม่: ส่งข้อมูลรถทั้งหมดพร้อมสถานะ"""
+    conn = get_db_conn()
+    cur = conn.cursor(dictionary=True)
+    cur.execute("""
+        SELECT car_id, license_plate, model, color, status, parking_slot_index
+        FROM cars
+        WHERE parking_slot_index IS NOT NULL
+    """)
     rows = cur.fetchall()
     cur.close()
     conn.close()
@@ -135,8 +227,14 @@ def user_dashboard():
     conn = get_db_conn()
     cur = conn.cursor(dictionary=True)
     
-    # ดึงข้อมูลรถทั้งหมด
-    cur.execute("SELECT car_id as id, license_plate as plate_number, model, color, status FROM cars")
+    # ดึงข้อมูลรถพร้อมสถานะช่องจอด
+    cur.execute("""
+        SELECT c.car_id as id, c.license_plate as plate_number, 
+               c.model, c.color, c.status, c.parking_slot_index,
+               ps.occupied
+        FROM cars c
+        LEFT JOIN parking_status ps ON c.parking_slot_index = ps.slot_index
+    """)
     cars = cur.fetchall()
     
     # ดึงประวัติการเช่าของผู้ใช้คนนี้
@@ -155,34 +253,54 @@ def user_dashboard():
 
     return render_template('dashboard.html', cars=cars, rentals=rentals)
 
-# ---------------- RESERVE CAR ----------------
-@app.route('/reserve/<int:car_id>', methods=['POST'])
+# ---------------- RESERVE CAR (จาก index.html) ----------------
+@app.route('/reserve/<int:car_id>', methods=['GET', 'POST'])
 def reserve_car(car_id):
     if 'user_id' not in session:
+        flash("กรุณาเข้าสู่ระบบก่อนจองรถ", "error")
         return redirect(url_for('login'))
     
     conn = get_db_conn()
-    cur = conn.cursor()
+    cur = conn.cursor(dictionary=True)
     try:
-        # เช็คว่ารถว่างหรือไม่
-        cur.execute("SELECT status FROM cars WHERE car_id = %s", (car_id,))
+        # ✅ เช็คว่ารถว่างและอยู่ในช่องจอดหรือไม่
+        cur.execute("""
+            SELECT c.status, c.parking_slot_index, ps.occupied
+            FROM cars c
+            LEFT JOIN parking_status ps ON c.parking_slot_index = ps.slot_index
+            WHERE c.car_id = %s
+        """, (car_id,))
         car = cur.fetchone()
         
-        if not car or car[0] != 'Available':
-            flash("ไม่สามารถจองรถคันนี้ได้", "error")
+        if not car:
+            flash("ไม่พบรถคันนี้", "error")
             return redirect(url_for('user_dashboard'))
         
-        # อัปเดทสถานะรถเป็น Reserved
+        if car['status'] != 'Available':
+            flash("ไม่สามารถจองรถคันนี้ได้ (สถานะไม่ว่าง)", "error")
+            return redirect(url_for('user_dashboard'))
+        
+        # ✅ ตรวจสอบว่ารถอยู่ในช่องจอดจริงหรือไม่
+        if car['occupied'] != 1:
+            flash("ไม่สามารถจองได้ เนื่องจากรถไม่อยู่ในช่องจอด", "error")
+            return redirect(url_for('user_dashboard'))
+        
+        # ✅ อัปเดทสถานะรถเป็น Reserved
         cur.execute("UPDATE cars SET status = 'Reserved' WHERE car_id = %s", (car_id,))
         
-        # บันทึกการจอง
+        # ✅ บันทึกการจอง
         cur.execute("""
             INSERT INTO rentals (user_id, car_id, start_time, status)
             VALUES (%s, %s, NOW(), 'Reserved')
         """, (session['user_id'], car_id))
         
         conn.commit()
-        flash("จองรถสำเร็จ!", "success")
+        
+        if request.method == 'GET':
+            flash("🎉 จองรถสำเร็จ! กรุณาขับรถออกจากช่องจอดเพื่อเริ่มใช้งาน", "success")
+        else:
+            flash("จองรถสำเร็จ! ระบบจะอัปเดตสถานะอัตโนมัติเมื่อคุณขับรถออกจากช่องจอด", "success")
+            
     except Exception as e:
         conn.rollback()
         flash(f"เกิดข้อผิดพลาด: {e}", "error")
@@ -192,65 +310,9 @@ def reserve_car(car_id):
     
     return redirect(url_for('user_dashboard'))
 
-# ---------------- START USING CAR ----------------
-@app.route('/start/<int:car_id>', methods=['POST'])
-def start_car(car_id):
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    conn = get_db_conn()
-    cur = conn.cursor()
-    try:
-        # อัปเดทสถานะรถเป็น Occupied
-        cur.execute("UPDATE cars SET status = 'Occupied' WHERE car_id = %s", (car_id,))
-        
-        # อัปเดทการเช่า
-        cur.execute("""
-            UPDATE rentals 
-            SET status = 'Ongoing', actual_start = NOW()
-            WHERE car_id = %s AND user_id = %s AND status = 'Reserved'
-        """, (car_id, session['user_id']))
-        
-        conn.commit()
-        flash("เริ่มใช้งานรถสำเร็จ!", "success")
-    except Exception as e:
-        conn.rollback()
-        flash(f"เกิดข้อผิดพลาด: {e}", "error")
-    finally:
-        cur.close()
-        conn.close()
-    
-    return redirect(url_for('user_dashboard'))
 
-# ---------------- RETURN CAR ----------------
-@app.route('/return/<int:car_id>', methods=['POST'])
-def return_car(car_id):
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    conn = get_db_conn()
-    cur = conn.cursor()
-    try:
-        # อัปเดทสถานะรถเป็น Returning
-        cur.execute("UPDATE cars SET status = 'Returning' WHERE car_id = %s", (car_id,))
-        
-        # อัปเดทการเช่า
-        cur.execute("""
-            UPDATE rentals 
-            SET status = 'Returning', end_time = NOW()
-            WHERE car_id = %s AND user_id = %s AND status = 'Ongoing'
-        """, (car_id, session['user_id']))
-        
-        conn.commit()
-        flash("แจ้งคืนรถสำเร็จ! รอ Admin ยืนยัน", "success")
-    except Exception as e:
-        conn.rollback()
-        flash(f"เกิดข้อผิดพลาด: {e}", "error")
-    finally:
-        cur.close()
-        conn.close()
-    
-    return redirect(url_for('user_dashboard'))
+# ⚠️ ลบปุ่ม "เริ่มใช้งาน" และ "คืนรถ" ออก - ระบบจะทำอัตโนมัติ
+# (เก็บไว้สำหรับกรณีฉุกเฉิน - สามารถเรียกผ่าน API ได้)
 
 # ---------------- ADMIN DASHBOARD ----------------
 @app.route("/admin")
@@ -292,6 +354,7 @@ def add_car():
     license_plate = request.form.get('license_plate', '').strip()
     model = request.form.get('model', '').strip()
     color = request.form.get('color', '').strip()
+    parking_slot = request.form.get('parking_slot_index', '').strip()
     
     if not license_plate:
         flash("กรุณากรอกทะเบียนรถ", "error")
@@ -301,9 +364,9 @@ def add_car():
     cur = conn.cursor()
     try:
         cur.execute("""
-            INSERT INTO cars (license_plate, model, color, status)
-            VALUES (%s, %s, %s, 'Available')
-        """, (license_plate, model, color))
+            INSERT INTO cars (license_plate, model, color, parking_slot_index, status)
+            VALUES (%s, %s, %s, %s, 'Available')
+        """, (license_plate, model, color, parking_slot if parking_slot else None))
         conn.commit()
         flash(f"เพิ่มรถ {license_plate} สำเร็จ!", "success")
     except Error as e:

@@ -653,6 +653,10 @@
       sideMenu.classList.toggle('active');
       overlay.classList.toggle('active');
     }
+    // Auto-refresh หน้า dashboard ทุก 3 วินาที
+    setInterval(() => {
+      location.reload();
+    }, 3000);
   </script>
 </body>
 </html>

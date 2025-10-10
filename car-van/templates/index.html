@@ -18,7 +18,6 @@
       padding: 20px;
     }
 
-    /* Hamburger Menu */
     .hamburger {
       position: fixed;
       top: 20px;
@@ -378,14 +377,12 @@
   </style>
 </head>
 <body>
-  <!-- Hamburger Menu -->
   <div class="hamburger" onclick="toggleMenu()">
     <span></span>
     <span></span>
     <span></span>
   </div>
 
-  <!-- Side Menu -->
   <div class="menu-overlay" onclick="toggleMenu()"></div>
   <nav class="side-menu">
     <a href="/dashboard" class="menu-item">
@@ -460,6 +457,7 @@
   <script>
     let errorCount = 0;
     const MAX_ERRORS = 3;
+    let carsData = {}; // เก็บข้อมูลรถแต่ละช่อง
 
     function showError(message) {
       const errorContainer = document.getElementById('errorContainer');
@@ -476,8 +474,7 @@
 
     function updateSummary(data) {
       const total = data.length;
-      // กลับความหมาย: occupied=1 (มีรถ) = ว่างให้เช่า
-      const available = data.filter(slot => slot.occupied === 1).length;
+      const available = data.filter(slot => isSlotAvailable(slot)).length;
       const notAvailable = total - available;
       const rate = total > 0 ? Math.round((notAvailable / total) * 100) : 0;
 
@@ -487,57 +484,75 @@
       document.getElementById('occupancyRate').textContent = rate + '%';
     }
 
+    // ฟังก์ชันเช็คว่าช่องว่างจริงๆ หรือไม่
+    function isSlotAvailable(slot) {
+      const car = carsData[slot.slot_index];
+      
+      // ถ้าไม่มีรถในช่องนี้ → ไม่ว่าง
+      if (!car) return false;
+      
+      // ถ้ารถไม่อยู่ในช่อง (occupied=0) → ไม่ว่าง
+      if (slot.occupied === 0) return false;
+      
+      // ถ้ารถมีสถานะไม่ใช่ Available → ไม่ว่าง
+      if (car.status !== 'Available') return false;
+      
+      // ถ้าผ่านทุกเงื่อนไข → ว่าง
+      return true;
+    }
+
     function reserveSlot(slotIndex) {
-      if (confirm(`ต้องการจองรถในช่องที่ ${slotIndex} ใช่หรือไม่?`)) {
-        fetch(`http://127.0.0.1:5000/api/reserve_slot/${slotIndex}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          }
-        })
-        .then(res => res.json())
-        .then(data => {
-          if (data.success) {
-            alert(`✅ จองรถสำเร็จ!`);
-            loadParking();
-          } else {
-            alert(`❌ ไม่สามารถจองได้: ${data.message || 'เกิดข้อผิดพลาด'}`);
-          }
-        })
-        .catch(err => {
-          console.error('การจองล้มเหลว:', err);
-          alert('❌ เกิดข้อผิดพลาดในการจอง กรุณาลองใหม่อีกครั้ง');
-        });
+      const car = carsData[slotIndex];
+      
+      if (!car) {
+        alert('❌ ไม่พบข้อมูลรถในช่องนี้');
+        return;
+      }
+      
+      if (confirm(`ต้องการจองรถ ${car.license_plate || 'ในช่อง ' + slotIndex} ใช่หรือไม่?`)) {
+        // Redirect ไป dashboard พร้อมจองรถ
+        window.location.href = `/reserve/${car.car_id}`;
       }
     }
 
     async function loadParking() {
       try {
-        const res = await fetch("http://127.0.0.1:5000/api/parking_status");
+        // ดึงข้อมูล parking_status
+        const psRes = await fetch("http://127.0.0.1:5000/api/parking_status");
+        if (!psRes.ok) throw new Error(`HTTP error! status: ${psRes.status}`);
+        const parkingData = await psRes.json();
         
-        if (!res.ok) {
-          throw new Error(`HTTP error! status: ${res.status}`);
-        }
+        // ดึงข้อมูลรถทั้งหมด
+        const carsRes = await fetch("http://127.0.0.1:5000/api/cars_data");
+        if (!carsRes.ok) throw new Error(`HTTP error! status: ${carsRes.ok}`);
+        const cars = await carsRes.json();
         
-        const data = await res.json();
+        // สร้าง mapping: slot_index -> car data
+        carsData = {};
+        cars.forEach(car => {
+          if (car.parking_slot_index !== null) {
+            carsData[car.parking_slot_index] = car;
+          }
+        });
         
-        if (!Array.isArray(data)) {
-          throw new Error('ข้อมูลที่ได้รับไม่ถูกต้อง');
-        }
-
         // อัพเดทสรุปข้อมูล
-        updateSummary(data);
+        updateSummary(parkingData);
 
-        // แสดงช่องจอดรถ (กลับความหมาย)
+        // แสดงช่องจอดรถ
         let html = "";
-        data.forEach(slot => {
-          // occupied=1 (มีรถ) = ว่างให้เช่า
-          // occupied=0 (ไม่มีรถ) = ไม่ว่างให้เช่า (รถออกไปแล้ว)
-          const isAvailable = slot.occupied === 1;
+        parkingData.forEach(slot => {
+          const car = carsData[slot.slot_index];
+          const isAvailable = isSlotAvailable(slot);
+          
           const statusClass = isAvailable ? "free" : "occupied";
           const statusIcon = isAvailable ? "✅" : "❌";
           const statusText = isAvailable ? "ว่างให้เช่า" : "ไม่ว่างให้เช่า";
           const buttonDisabled = isAvailable ? "" : "disabled";
+          
+          // แสดงข้อมูลรถถ้ามี
+          const carInfo = car ? `<div style="font-size: 14px; margin-top: 10px; opacity: 0.8;">
+            ${car.license_plate || 'ไม่ระบุ'} - ${car.model || 'ไม่ระบุ'}
+          </div>` : '';
           
           html += `
             <div class="slot ${statusClass}">
@@ -546,6 +561,7 @@
                 <span>${statusIcon}</span>
                 <span>${statusText}</span>
               </div>
+              ${carInfo}
               <button class="reserve-btn" 
                       onclick="reserveSlot(${slot.slot_index})" 
                       ${buttonDisabled}>
@@ -562,7 +578,6 @@
         document.getElementById("lastUpdate").textContent = 
           `อัพเดทล่าสุด: ${now.toLocaleTimeString('th-TH')}`;
         
-        // รีเซ็ตตัวนับข้อผิดพลาด
         errorCount = 0;
         clearError();
         
@@ -571,7 +586,7 @@
         errorCount++;
         
         if (errorCount >= MAX_ERRORS) {
-          showError(`ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้ (พยายามแล้ว ${errorCount} ครั้ง) - กรุณาตรวจสอบว่าเซิร์ฟเวอร์ทำงานอยู่ที่ http://127.0.0.1:5000`);
+          showError(`ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้ (พยายามแล้ว ${errorCount} ครั้ง)`);
         }
         
         document.getElementById("parking").innerHTML = `
@@ -594,10 +609,7 @@
       overlay.classList.toggle('active');
     }
 
-    // โหลดข้อมูลครั้งแรก
     loadParking();
-    
-    // โหลดข้อมูลทุก 2 วินาที
     setInterval(loadParking, 2000);
   </script>
 </body>

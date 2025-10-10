@@ -82,6 +82,25 @@
       gap: 10px;
     }
 
+    .realtime-badge {
+      background: #d4f8d4;
+      color: #2d7a2d;
+      padding: 5px 15px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
     .cars-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -195,30 +214,26 @@
       box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
     }
 
-    .btn-start {
+    .btn-waiting {
       background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
       color: white;
-    }
-
-    .btn-start:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 5px 15px rgba(17, 153, 142, 0.4);
-    }
-
-    .btn-return {
-      background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
-      color: white;
-    }
-
-    .btn-return:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 5px 15px rgba(250, 112, 154, 0.4);
+      cursor: default;
     }
 
     .btn-disabled {
       background: #e0e0e0;
       color: #999;
       cursor: not-allowed;
+    }
+
+    .info-box {
+      background: #e8f4f8;
+      border-left: 4px solid #0c5460;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: #0c5460;
     }
 
     table {
@@ -287,7 +302,6 @@
       color: white;
     }
 
-    /* Hamburger Menu */
     .hamburger {
       position: fixed;
       top: 20px;
@@ -332,7 +346,6 @@
       transform: rotate(-45deg) translate(8px, -8px);
     }
 
-    /* Side Menu */
     .side-menu {
       position: fixed;
       top: 0;
@@ -393,14 +406,12 @@
   </style>
 </head>
 <body>
-  <!-- Hamburger Menu -->
   <div class="hamburger" onclick="toggleMenu()">
     <span></span>
     <span></span>
     <span></span>
   </div>
 
-  <!-- Side Menu -->
   <div class="menu-overlay" onclick="toggleMenu()"></div>
   <nav class="side-menu">
     <a href="/dashboard" class="menu-item">
@@ -432,6 +443,10 @@
       <h2>
         <span>🚗</span>
         รถที่สามารถจองได้
+        <span class="realtime-badge">
+          <span>🔴</span>
+          <span>อัพเดทอัตโนมัติ</span>
+        </span>
       </h2>
       
       <div class="filter-tabs">
@@ -460,6 +475,10 @@
                 <span class="car-info-value">{{ car.color }}</span>
               </div>
               <div class="car-info-row">
+                <span class="car-info-label">🅿️ ช่องจอด:</span>
+                <span class="car-info-value">{{ car.parking_slot_index if car.parking_slot_index is not none else '-' }}</span>
+              </div>
+              <div class="car-info-row">
                 <span class="car-info-label">📊 สถานะ:</span>
                 {% if car.status == "Available" %}
                   <span class="status-badge status-available">✅ พร้อมใช้</span>
@@ -473,18 +492,30 @@
               </div>
             </div>
             
-            {% if car.status == "Available" %}
+            {% if car.status == "Available" and car.occupied == 1 %}
               <form action="/reserve/{{car.id}}" method="POST">
                 <button type="submit" class="btn btn-reserve">📋 จองรถคันนี้</button>
               </form>
+            {% elif car.status == "Available" and car.occupied == 0 %}
+              <button class="btn btn-disabled" disabled>❌ รถไม่อยู่ในช่องจอด</button>
+              <div class="info-box">
+                ⚠️ รถถูกนำออกไปใช้งานแล้ว
+              </div>
             {% elif car.status == "Reserved" %}
-              <form action="/start/{{car.id}}" method="POST">
-                <button type="submit" class="btn btn-start">🚀 เริ่มใช้งาน</button>
-              </form>
+              <button class="btn btn-waiting" disabled>⏳ รอขับรถออกจากช่องจอด...</button>
+              <div class="info-box">
+                💡 ระบบจะอัพเดทสถานะเป็น "กำลังใช้งาน" อัตโนมัติเมื่อรถออกจากช่องจอด
+              </div>
             {% elif car.status == "Occupied" %}
-              <form action="/return/{{car.id}}" method="POST">
-                <button type="submit" class="btn btn-return">🔄 คืนรถ</button>
-              </form>
+              <button class="btn btn-waiting" disabled>🚗 กำลังใช้งาน - รอคืนรถ...</button>
+              <div class="info-box">
+                💡 ระบบจะอัพเดทสถานะเป็น "กำลังคืน" อัตโนมัติเมื่อรถกลับมาจอด
+              </div>
+            {% elif car.status == "Returning" %}
+              <button class="btn btn-disabled" disabled>⏳ รอ Admin ยืนยันการคืน</button>
+              <div class="info-box">
+                ✅ คุณได้คืนรถแล้ว กรุณารอ Admin ตรวจสอบและยืนยัน
+              </div>
             {% else %}
               <button class="btn btn-disabled" disabled>⏳ กำลังดำเนินการ</button>
             {% endif %}
@@ -567,9 +598,7 @@
         }
       });
     }
-  </script>
 
-    <script>
     function toggleMenu() {
       const hamburger = document.querySelector('.hamburger');
       const sideMenu = document.querySelector('.side-menu');
@@ -579,6 +608,11 @@
       sideMenu.classList.toggle('active');
       overlay.classList.toggle('active');
     }
+
+    // Auto-refresh หน้า dashboard ทุก 3 วินาที
+    setInterval(() => {
+      location.reload();
+    }, 3000);
   </script>
 </body>
 </html>
