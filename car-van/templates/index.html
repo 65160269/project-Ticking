@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Parking Status - สถานะช่องจอดรถ</title>
+  <title>Parking Status - สถานะของจอดรถ</title>
   <style>
     * {
       margin: 0;
@@ -264,12 +264,6 @@
       gap: 10px;
     }
 
-    .slot-count {
-      font-size: 14px;
-      margin-top: 10px;
-      opacity: 0.7;
-    }
-
     .reserve-btn {
       margin-top: 15px;
       padding: 10px 20px;
@@ -399,8 +393,8 @@
       <span>แดชบอร์ด</span>
     </a>
     <a href="/index" class="menu-item">
-      <span class="icon">🅿️</span>
-      <span>สถานะช่องจอด</span>
+      <span class="icon">🚗</span>
+      <span>สถานะรถเช่า</span>
     </a>
     <a href="/logout" class="menu-item">
       <span class="icon">🚪</span>
@@ -411,8 +405,8 @@
   <div class="container">
     <header>
       <h1>
-        <span>🅿️</span>
-        สถานะช่องจอดรถแบบเรียลไทม์
+        <span>🚗</span>
+        สถานะรถเช่าแบบเรียลไทม์
       </h1>
       <p class="subtitle">อัพเดทอัตโนมัติทุก 2 วินาที</p>
     </header>
@@ -420,29 +414,29 @@
     <div class="legend">
       <div class="legend-item">
         <div class="legend-color free"></div>
-        <span>✅ ช่องว่าง</span>
+        <span>✅ ว่างให้เช่า</span>
       </div>
       <div class="legend-item">
         <div class="legend-color occupied"></div>
-        <span>❌ ช่องเต็ม</span>
+        <span>❌ ไม่ว่างให้เช่า</span>
       </div>
     </div>
 
     <div class="status-summary" id="summary">
       <div class="summary-card">
-        <div class="summary-icon">🅿️</div>
+        <div class="summary-icon">🚗</div>
         <div class="summary-value" id="totalSlots">-</div>
-        <div class="summary-label">ช่องจอดทั้งหมด</div>
+        <div class="summary-label">รถทั้งหมด</div>
       </div>
       <div class="summary-card">
         <div class="summary-icon">✅</div>
         <div class="summary-value available" id="availableSlots">-</div>
-        <div class="summary-label">ช่องว่าง</div>
+        <div class="summary-label">ว่างให้เช่า</div>
       </div>
       <div class="summary-card">
         <div class="summary-icon">❌</div>
         <div class="summary-value occupied" id="occupiedSlots">-</div>
-        <div class="summary-label">ช่องเต็ม</div>
+        <div class="summary-label">ไม่ว่างให้เช่า</div>
       </div>
       <div class="summary-card">
         <div class="summary-icon">📊</div>
@@ -482,19 +476,19 @@
 
     function updateSummary(data) {
       const total = data.length;
-      const occupied = data.filter(slot => slot.occupied).length;
-      const available = total - occupied;
-      const rate = total > 0 ? Math.round((occupied / total) * 100) : 0;
+      // กลับความหมาย: occupied=1 (มีรถ) = ว่างให้เช่า
+      const available = data.filter(slot => slot.occupied === 1).length;
+      const notAvailable = total - available;
+      const rate = total > 0 ? Math.round((notAvailable / total) * 100) : 0;
 
       document.getElementById('totalSlots').textContent = total;
       document.getElementById('availableSlots').textContent = available;
-      document.getElementById('occupiedSlots').textContent = occupied;
+      document.getElementById('occupiedSlots').textContent = notAvailable;
       document.getElementById('occupancyRate').textContent = rate + '%';
     }
 
     function reserveSlot(slotIndex) {
-      if (confirm(`ต้องการจองช่องที่ ${slotIndex} ใช่หรือไม่?`)) {
-        // ส่งคำขอจองไปยัง backend
+      if (confirm(`ต้องการจองรถในช่องที่ ${slotIndex} ใช่หรือไม่?`)) {
         fetch(`http://127.0.0.1:5000/api/reserve_slot/${slotIndex}`, {
           method: 'POST',
           headers: {
@@ -504,10 +498,10 @@
         .then(res => res.json())
         .then(data => {
           if (data.success) {
-            alert(`✅ จองช่องที่ ${slotIndex} สำเร็จ!`);
-            loadParking(); // โหลดข้อมูลใหม่
+            alert(`✅ จองรถสำเร็จ!`);
+            loadParking();
           } else {
-            alert(`❌ ไม่สามารถจองช่องที่ ${slotIndex} ได้: ${data.message || 'เกิดข้อผิดพลาด'}`);
+            alert(`❌ ไม่สามารถจองได้: ${data.message || 'เกิดข้อผิดพลาด'}`);
           }
         })
         .catch(err => {
@@ -534,26 +528,28 @@
         // อัพเดทสรุปข้อมูล
         updateSummary(data);
 
-        // แสดงช่องจอดรถ
+        // แสดงช่องจอดรถ (กลับความหมาย)
         let html = "";
         data.forEach(slot => {
-          const statusClass = slot.occupied ? "occupied" : "free";
-          const statusIcon = slot.occupied ? "❌" : "✅";
-          const statusText = slot.occupied ? "เต็ม" : "ว่าง";
-          const buttonDisabled = slot.occupied ? "disabled" : "";
+          // occupied=1 (มีรถ) = ว่างให้เช่า
+          // occupied=0 (ไม่มีรถ) = ไม่ว่างให้เช่า (รถออกไปแล้ว)
+          const isAvailable = slot.occupied === 1;
+          const statusClass = isAvailable ? "free" : "occupied";
+          const statusIcon = isAvailable ? "✅" : "❌";
+          const statusText = isAvailable ? "ว่างให้เช่า" : "ไม่ว่างให้เช่า";
+          const buttonDisabled = isAvailable ? "" : "disabled";
           
           html += `
             <div class="slot ${statusClass}">
-              <span class="slot-number">🅿️ ${slot.slot_index}</span>
+              <span class="slot-number">🚗 ช่อง ${slot.slot_index}</span>
               <div class="slot-status">
                 <span>${statusIcon}</span>
                 <span>${statusText}</span>
               </div>
-              <div class="slot-count">จำนวนครั้ง: ${slot.count_value.toLocaleString()}</div>
               <button class="reserve-btn" 
                       onclick="reserveSlot(${slot.slot_index})" 
                       ${buttonDisabled}>
-                ${slot.occupied ? '🔒 ไม่ว่าง' : '📋 จองทันที'}
+                ${isAvailable ? '📋 จองรถคันนี้' : '🔒 ไม่ว่าง'}
               </button>
             </div>
           `;
@@ -586,6 +582,16 @@
           </div>
         `;
       }
+    }
+
+    function toggleMenu() {
+      const hamburger = document.querySelector('.hamburger');
+      const sideMenu = document.querySelector('.side-menu');
+      const overlay = document.querySelector('.menu-overlay');
+      
+      hamburger.classList.toggle('active');
+      sideMenu.classList.toggle('active');
+      overlay.classList.toggle('active');
     }
 
     // โหลดข้อมูลครั้งแรก

@@ -41,7 +41,7 @@ def checkParkingSpace(imgPro):
         # cvzone.putTextRect(img, str(count), (poly[0][0], poly[0][1] - 3), scale=2, thickness=2, offset=0, colorR=(0, 0, 255))
 
         
-        if count < 4100:
+        if count < 4600:
             color = (0, 255, 0)  # สีเขียว
             thickness = 5
             spacecounter += 1

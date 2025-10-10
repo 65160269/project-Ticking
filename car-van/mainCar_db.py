@@ -15,7 +15,7 @@ DB_CONFIG = {
 }
 VIDEO_SOURCE = "carv4.mp4"
 PICKLE_FILE = "carparkpos.pkl"
-COUNT_THRESHOLD = 4100   # ค่า threshold เดิมของคุณ
+COUNT_THRESHOLD = 1000   # ค่า threshold เดิมของคุณ
 WRITE_INTERVAL_SEC = 2   # อัพเดต DB อย่างน้อยทุกกี่วินาที (จะเขียนเฉพาะเมื่อสถานะเปลี่ยน)
 # =====================
 
