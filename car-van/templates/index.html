@@ -402,7 +402,7 @@
   <div class="container">
     <header>
       <h1>
-        <span>🚗</span>
+        <span></span>
         สถานะรถเช่าแบบเรียลไทม์
       </h1>
       <p class="subtitle">อัพเดทอัตโนมัติทุก 2 วินาที</p>
@@ -411,32 +411,32 @@
     <div class="legend">
       <div class="legend-item">
         <div class="legend-color free"></div>
-        <span>✅ ว่างให้เช่า</span>
+        <span>ว่างให้เช่า</span>
       </div>
       <div class="legend-item">
         <div class="legend-color occupied"></div>
-        <span>❌ ไม่ว่างให้เช่า</span>
+        <span>ไม่ว่างให้เช่า</span>
       </div>
     </div>
 
     <div class="status-summary" id="summary">
       <div class="summary-card">
-        <div class="summary-icon">🚗</div>
+        <div class="summary-icon"></div>
         <div class="summary-value" id="totalSlots">-</div>
         <div class="summary-label">รถทั้งหมด</div>
       </div>
       <div class="summary-card">
-        <div class="summary-icon">✅</div>
+        <div class="summary-icon"></div>
         <div class="summary-value available" id="availableSlots">-</div>
         <div class="summary-label">ว่างให้เช่า</div>
       </div>
       <div class="summary-card">
-        <div class="summary-icon">❌</div>
+        <div class="summary-icon"></div>
         <div class="summary-value occupied" id="occupiedSlots">-</div>
         <div class="summary-label">ไม่ว่างให้เช่า</div>
       </div>
       <div class="summary-card">
-        <div class="summary-icon">📊</div>
+        <div class="summary-icon"></div>
         <div class="summary-value" id="occupancyRate">-</div>
         <div class="summary-label">อัตราการใช้งาน</div>
       </div>
@@ -550,13 +550,13 @@
           const buttonDisabled = isAvailable ? "" : "disabled";
           
           // แสดงข้อมูลรถถ้ามี
-          const carInfo = car ? `<div style="font-size: 14px; margin-top: 10px; opacity: 0.8;">
+          const carInfo = car ? `<div style="font-size: 18px; margin-top: 10px; opacity: 0.8;"><span>ทะเบียน/รุ่น :</span>
             ${car.license_plate || 'ไม่ระบุ'} - ${car.model || 'ไม่ระบุ'}
           </div>` : '';
           
           html += `
             <div class="slot ${statusClass}">
-              <span class="slot-number">🚗 ช่อง ${slot.slot_index}</span>
+              <span class="slot-number">🚘 ช่อง ${slot.slot_index}</span>
               <div class="slot-status">
                 <span>${statusIcon}</span>
                 <span>${statusText}</span>

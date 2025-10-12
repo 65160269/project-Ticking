@@ -327,7 +327,14 @@ def admin_dashboard():
     cur = conn.cursor(dictionary=True)
     
     # ดึงข้อมูลรถทั้งหมด
-    cur.execute("SELECT car_id as id, license_plate as plate_number, model, color, status FROM cars")
+    # ดึงข้อมูลรถทั้งหมดพร้อมสถานะช่องจอด
+    cur.execute("""
+    SELECT c.car_id as id, c.license_plate as plate_number, 
+           c.model, c.color, c.status, c.parking_slot_index,
+           ps.occupied
+    FROM cars c
+    LEFT JOIN parking_status ps ON c.parking_slot_index = ps.slot_index
+    """)
     cars = cur.fetchall()
     
     # ดึงประวัติการเช่าทั้งหมด

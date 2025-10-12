@@ -5,7 +5,7 @@ import cvzone
 import numpy as np
 import mysql.connector
 from datetime import datetime
-
+import time
 # ====== CONFIG ======
 DB_CONFIG = {
     "host": "localhost",
@@ -141,10 +141,16 @@ def main():
                     print("DB write error:", e)
 
         cvzone.putTextRect(img, f'Free: {free_count}/{len(polygons)}', (100, 50), scale=3, thickness=5, offset=20, colorR=(0, 200, 0))
-
         cv2.imshow("image", img)
         if cv2.waitKey(10) & 0xFF == ord('q'):
             break
+        start_time = time.time()
+        frame_count = 0
+        frame_count += 1
+        if frame_count % 100 == 0:
+            elapsed = time.time() - start_time
+            fps = frame_count / elapsed
+            print(f"FPS: {fps:.2f}")
 
     cap.release()
     cv2.destroyAllWindows()

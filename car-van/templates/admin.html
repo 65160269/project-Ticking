@@ -554,8 +554,10 @@
               <td>{{ car.model or '-' }}</td>
               <td>{{ car.color or '-' }}</td>
               <td>
-                {% if car.status == "Available" %}
+                {% if car.status == "Available" and car.occupied == 1 %}
                   <span class="status-badge status-available">✅ พร้อมใช้</span>
+                {% elif car.status == "Available" and car.occupied == 0 %}
+                  <span class="status-badge status-occupied">❌ ไม่พร้อมใช้งาน</span>
                 {% elif car.status == "Reserved" %}
                   <span class="status-badge status-reserved">📋 จองแล้ว</span>
                 {% elif car.status == "Occupied" %}
